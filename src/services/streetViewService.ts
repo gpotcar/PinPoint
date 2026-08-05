@@ -1,0 +1,130 @@
+import type {
+  StreetViewLocation,
+  StreetViewRound,
+  StreetViewValidationResult,
+} from '../types/streetView';
+import { calculateDistance } from '../utils/distance';
+
+export class StreetViewLookupError extends Error {
+  constructor(
+    message: string,
+    public readonly code: 'ZERO_RESULTS' | 'QUOTA' | 'NETWORK' | 'INVALID_DATA' | 'UNKNOWN',
+  ) {
+    super(message);
+    this.name = 'StreetViewLookupError';
+  }
+}
+
+export function createFixedStreetViewRound(
+  location: StreetViewLocation,
+  panoramaId: string,
+  correctLatitude: number,
+  correctLongitude: number,
+): StreetViewRound {
+  return Object.freeze({
+    location,
+    panoramaId,
+    correctLatitude,
+    correctLongitude,
+    heading: location.heading,
+    pitch: location.pitch,
+    zoom: location.zoom,
+  });
+}
+
+function normalizeLookupError(error: unknown): StreetViewLookupError {
+  if (error instanceof StreetViewLookupError) return error;
+  const message = error instanceof Error ? error.message : String(error);
+  if (/ZERO_RESULTS/i.test(message)) return new StreetViewLookupError('No se encontró un panorama cercano.', 'ZERO_RESULTS');
+  if (/OVER_QUERY_LIMIT|quota|billing/i.test(message)) return new StreetViewLookupError('La cuota de Google Maps no está disponible.', 'QUOTA');
+  if (/network|fetch|load|offline/i.test(message)) return new StreetViewLookupError('No se pudo conectar con Google Maps.', 'NETWORK');
+  return new StreetViewLookupError(message || 'Error desconocido de Street View.', 'UNKNOWN');
+}
+
+export async function resolveStreetViewLocation(
+  location: StreetViewLocation,
+  mapsLibrary: google.maps.StreetViewLibrary,
+): Promise<StreetViewRound> {
+  try {
+    const service = new mapsLibrary.StreetViewService();
+    const response = await service.getPanorama({
+      location: { lat: location.searchLatitude, lng: location.searchLongitude },
+      radius: 100,
+      preference: mapsLibrary.StreetViewPreference.NEAREST,
+    });
+    const panoramaId = response.data.location?.pano;
+    const latLng = response.data.location?.latLng;
+    if (!panoramaId || !latLng) {
+      throw new StreetViewLookupError('Google devolvió un panorama sin coordenadas.', 'INVALID_DATA');
+    }
+    return createFixedStreetViewRound(location, panoramaId, latLng.lat(), latLng.lng());
+  } catch (error) {
+    throw normalizeLookupError(error);
+  }
+}
+
+export interface AvailableStreetViewRound {
+  round: StreetViewRound;
+  rejectedLocationIds: string[];
+}
+
+export async function findAvailableStreetViewRound(
+  candidates: readonly StreetViewLocation[],
+  excludedLocationIds: ReadonlySet<string>,
+  resolver: (location: StreetViewLocation) => Promise<StreetViewRound | null>,
+): Promise<AvailableStreetViewRound> {
+  const rejectedLocationIds: string[] = [];
+  for (const location of candidates) {
+    if (excludedLocationIds.has(location.id)) continue;
+    try {
+      const round = await resolver(location);
+      if (round) return { round, rejectedLocationIds };
+    } catch (error) {
+      if (
+        error instanceof StreetViewLookupError
+        && error.code !== 'ZERO_RESULTS'
+        && error.code !== 'INVALID_DATA'
+      ) throw error;
+      // Un punto sin panorama se descarta y la partida prueba el siguiente.
+    }
+    rejectedLocationIds.push(location.id);
+  }
+  throw new StreetViewLookupError('No quedan ubicaciones con panorama disponible.', 'ZERO_RESULTS');
+}
+
+export async function validateStreetViewCatalog(
+  locations: readonly StreetViewLocation[],
+  mapsLibrary: google.maps.StreetViewLibrary,
+  onResult?: (result: StreetViewValidationResult) => void,
+): Promise<StreetViewValidationResult[]> {
+  const results: StreetViewValidationResult[] = [];
+  for (const location of locations) {
+    onResult?.({ location, status: 'checking' });
+    let result: StreetViewValidationResult;
+    try {
+      const round = await resolveStreetViewLocation(location, mapsLibrary);
+      result = {
+        location,
+        status: 'found',
+        panoramaId: round.panoramaId,
+        actualLatitude: round.correctLatitude,
+        actualLongitude: round.correctLongitude,
+        searchDistanceKm: calculateDistance(
+          { latitude: location.searchLatitude, longitude: location.searchLongitude },
+          { latitude: round.correctLatitude, longitude: round.correctLongitude },
+        ),
+        round,
+      };
+    } catch (error) {
+      const lookupError = normalizeLookupError(error);
+      result = {
+        location,
+        status: lookupError.code === 'ZERO_RESULTS' ? 'missing' : 'error',
+        message: lookupError.message,
+      };
+    }
+    results.push(result);
+    onResult?.(result);
+  }
+  return results;
+}

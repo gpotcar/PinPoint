@@ -1,38 +1,70 @@
-# PinPoint España
+# PinPoint
 
-Juego web de geografía inspirado en GeoGuessr y creado como proyecto de portfolio. Incluye retos de ciudades españolas, banderas y reconocimiento de países por su contexto geográfico o su silueta.
+PinPoint es un juego web de geografía inspirado en GeoGuessr y desarrollado como proyecto de portfolio. Reúne retos de ciudades españolas, banderas, mapas, siluetas y panoramas interactivos.
 
 ## Tecnologías
 
 - React 19 y TypeScript
 - Vite
-- Leaflet y React Leaflet
-- OpenStreetMap
-- GeoJSON de Natural Earth y mapas SVG sin etiquetas
+- Leaflet, React Leaflet y OpenStreetMap
+- Google Maps JavaScript API y Google Street View
+- D3 Geo y GeoJSON de Natural Earth
 - Vitest y ESLint
 - CSS responsive sin framework
 
 ## Modos de juego
 
-- **Ubicaciones de España:** cinco rondas con monumentos reconocibles; el jugador elige una de las ciudades disponibles directamente en el mapa.
-- **Banderas del mundo:** diez preguntas con dificultad fácil, media o difícil. Los distractores se generan según reconocimiento, región y similitud visual; cada nivel aplica su propio multiplicador y conserva un récord independiente en el navegador.
-- **Adivina el país — mapa:** identifica el país resaltado dentro de un mapa regional sin nombres, ciudades ni capitales.
-- **Adivina el país — silueta:** reconoce únicamente la forma del país. El primer fallo muestra la capital como pista y permite un segundo intento con puntuación reducida.
+- **Ubicaciones de España:** cinco fotografías de monumentos reconocibles; el jugador selecciona la ciudad correcta directamente en el mapa.
+- **Banderas del mundo:** diez preguntas con dificultad fácil, media o difícil, distractores basados en similitud y récords independientes.
+- **Adivina el país:** identifica un país por su contexto regional o únicamente por su silueta.
+- **Street View:** cinco panoramas de lugares conocidos de España y Europa. El jugador puede rotar y ampliar la vista, pero no desplazarse, y marca una única respuesta libre en el mapa.
 
-## Instalación
+## Requisitos e instalación
 
-Necesitas Node.js 20.19 o superior.
+Necesitas Node.js 20.19 o superior. El proyecto usa pnpm mediante Corepack:
 
 ```bash
-npm install
+corepack enable
+corepack pnpm install
 ```
+
+Si `corepack enable` requiere permisos de administrador en Windows, puedes ejecutar directamente los comandos con `corepack pnpm` sin activarlo globalmente.
+
+## Configurar Google Street View
+
+El resto de modos funciona sin clave. Para activar Street View:
+
+1. Crea o selecciona un proyecto en [Google Cloud Console](https://console.cloud.google.com/).
+2. Activa la facturación y habilita **Maps JavaScript API**.
+3. Crea una clave en **APIs y servicios → Credenciales**.
+4. En las restricciones de aplicación, selecciona **Sitios web** y añade, como mínimo, `http://localhost:5173/*`. Añade también el dominio real de producción.
+5. En las restricciones de API, permite únicamente **Maps JavaScript API**.
+6. Copia `.env.example` como `.env.local` y añade la clave:
+
+```dotenv
+VITE_GOOGLE_MAPS_API_KEY=tu_clave_de_google_maps
+```
+
+Reinicia Vite después de modificar variables de entorno. `.env.local` no se incluye en Git.
+
+### Validar las ubicaciones
+
+Con el servidor de desarrollo abierto y la clave configurada, visita:
+
+```text
+http://localhost:5173/debug/street-view-locations
+```
+
+La herramienta comprueba las 25 coordenadas curadas mediante `StreetViewService`, muestra el identificador y la coordenada real del panorama, calcula cuánto se desplazó la búsqueda y permite revisar visualmente cada vista. La ruta solo existe en desarrollo.
+
+Antes de mostrar una ronda, el juego vuelve a validar su candidato con un radio de 100 metros. Si Google devuelve `ZERO_RESULTS` o datos incompletos, esa ubicación se descarta y se prueba la siguiente. La puntuación siempre usa la coordenada real devuelta al iniciar la ronda y no cambia al girar el panorama.
 
 ## Uso
 
 Arranca el servidor de desarrollo:
 
 ```bash
-npm run dev
+corepack pnpm dev
 ```
 
 Vite mostrará la URL local en la terminal, habitualmente `http://localhost:5173`.
@@ -40,32 +72,42 @@ Vite mostrará la URL local en la terminal, habitualmente `http://localhost:5173
 Comandos de calidad y producción:
 
 ```bash
-npm test
-npm run lint
-npm run build
-npm run preview
+corepack pnpm test
+corepack pnpm lint
+corepack pnpm build
+corepack pnpm preview
 ```
 
 ## Estructura
 
 ```text
 src/
-  components/       Componentes de pantalla, mapa y resultados
+  components/       Pantallas, juegos, mapas y resultados reutilizables
   data/             Catálogos locales y geometrías GeoJSON
-  types/             Tipos compartidos
-  utils/             Selección, puntuación, geometría y generación de opciones
-  App.tsx            Estado y flujo de la partida
-  styles.css         Sistema visual y adaptación responsive
+  hooks/            Carga de Google Maps y ciclo de vida del panorama
+  services/         Consulta y validación de Google Street View
+  types/            Tipos compartidos de dominio
+  utils/            Distancia, puntuación, selección y geometría
+  App.tsx            Navegación y flujo principal
+  styles.css         Sistema visual y diseño responsive
 ```
 
-La aplicación funciona completamente en el navegador. Las imágenes remotas son ejemplos públicos y están aisladas en `locations.ts`, por lo que se pueden sustituir por fotografías propias o por URLs de una API panorámica.
+Las fronteras de países proceden del dataset público [Natural Earth](https://www.naturalearthdata.com/) a escala 1:50m, publicado como dominio público. Los mapas de respuesta usan teselas de OpenStreetMap con su atribución correspondiente.
 
-Las fronteras de países proceden del dataset público [Natural Earth](https://www.naturalearthdata.com/) a escala 1:110m, convertido a GeoJSON bajo licencia CC0. El archivo local conserva únicamente los países utilizados por PinPoint y no contiene etiquetas de ciudades.
+## Fórmula de puntuación de Street View
+
+Cada ronda ofrece un máximo de 5.000 puntos:
+
+```text
+puntos = redondear(5000 × e^(-distanciaKm / 1000))
+```
+
+El descenso exponencial premia con casi 5.000 puntos las respuestas cercanas y reduce progresivamente las respuestas lejanas. La distancia se calcula con Haversine.
 
 ## Futuras mejoras
 
-- Integración con una API de panoramas o un catálogo fotográfico propio.
-- Categorías por comunidades, continentes y partidas diarias.
+- Guardar un catálogo validado de identificadores de panorama por entorno.
+- Partidas diarias y categorías por país o continente.
 - Clasificación compartida entre jugadores.
 - Accesibilidad ampliada del mapa mediante búsqueda por teclado.
 - Modo multijugador y enlaces para compartir resultados.

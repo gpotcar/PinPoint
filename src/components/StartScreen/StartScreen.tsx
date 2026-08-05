@@ -2,9 +2,10 @@ interface StartScreenProps {
   onStartGeo: () => void;
   onStartFlags: () => void;
   onStartCountries: () => void;
+  onStartStreetView: () => void;
 }
 
-export function StartScreen({ onStartGeo, onStartFlags, onStartCountries }: StartScreenProps) {
+export function StartScreen({ onStartGeo, onStartFlags, onStartCountries, onStartStreetView }: StartScreenProps) {
   return (
     <main className="start-screen">
       <div className="start-screen__glow" />
@@ -35,9 +36,16 @@ export function StartScreen({ onStartGeo, onStartFlags, onStartCountries }: Star
             <p>Reconoce un país por el mapa regional o únicamente por su silueta.</p>
             <b>10 preguntas <span>→</span></b>
           </button>
+          <button className="mode-card mode-card--street" onClick={onStartStreetView}>
+            <span className="mode-card__icon" aria-hidden="true">◎</span>
+            <small>EXPLORACIÓN 360°</small>
+            <strong>Street View</strong>
+            <p>Gira el panorama, encuentra pistas y marca tu respuesta en el mapa.</p>
+            <b>5 rondas <span>→</span></b>
+          </button>
         </div>
       </section>
-      <p className="start-screen__footer">Fotografías de Wikimedia Commons · Mapa de OpenStreetMap</p>
+      <p className="start-screen__footer">Wikimedia Commons · Google Street View · OpenStreetMap</p>
     </main>
   );
 }

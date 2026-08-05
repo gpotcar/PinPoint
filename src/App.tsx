@@ -14,8 +14,10 @@ import { selectRandomLocations } from './utils/locationSelection';
 const TOTAL_ROUNDS = 5;
 const CountryGame = lazy(() => import('./components/CountryGame/CountryGame').then((module) => ({ default: module.CountryGame })));
 const SilhouetteGallery = lazy(() => import('./components/CountryGame/SilhouetteGallery').then((module) => ({ default: module.SilhouetteGallery })));
+const StreetViewGame = lazy(() => import('./components/StreetViewGame/StreetViewGame').then((module) => ({ default: module.StreetViewGame })));
+const StreetViewLocationDebug = lazy(() => import('./components/StreetViewGame/StreetViewLocationDebug').then((module) => ({ default: module.StreetViewLocationDebug })));
 type GamePhase = 'start' | 'playing' | 'finished';
-type GameMode = 'locations' | 'flags' | 'countries' | null;
+type GameMode = 'locations' | 'flags' | 'countries' | 'street-view' | null;
 
 export default function App() {
   const [phase, setPhase] = useState<GamePhase>('start');
@@ -40,6 +42,14 @@ export default function App() {
     );
   }
 
+  if (import.meta.env.DEV && window.location.pathname === '/debug/street-view-locations') {
+    return (
+      <Suspense fallback={<main className="street-debug-screen street-loading"><p>Cargando validador…</p></main>}>
+        <StreetViewLocationDebug />
+      </Suspense>
+    );
+  }
+
   function startGame() {
     setGameLocations(selectRandomLocations(locations, TOTAL_ROUNDS));
     setRoundIndex(0); setSelectedCity(null); setConfirmed(false); setResults([]);
@@ -58,6 +68,11 @@ export default function App() {
 
   function startCountryGame() {
     setGameMode('countries');
+    setPhase('playing');
+  }
+
+  function startStreetViewGame() {
+    setGameMode('street-view');
     setPhase('playing');
   }
 
@@ -86,12 +101,19 @@ export default function App() {
     setMapExpanded(false); setValidationMessage('');
   }
 
-  if (phase === 'start') return <StartScreen onStartGeo={startGame} onStartFlags={startFlagGame} onStartCountries={startCountryGame} />;
+  if (phase === 'start') return <StartScreen onStartGeo={startGame} onStartFlags={startFlagGame} onStartCountries={startCountryGame} onStartStreetView={startStreetViewGame} />;
   if (gameMode === 'flags') return <FlagGame onBackToMenu={returnToMenu} />;
   if (gameMode === 'countries') {
     return (
       <Suspense fallback={<main className="country-game-screen country-loading"><p>Cargando mapa del mundo…</p></main>}>
         <CountryGame onBackToMenu={returnToMenu} />
+      </Suspense>
+    );
+  }
+  if (gameMode === 'street-view') {
+    return (
+      <Suspense fallback={<main className="street-setup-screen"><p>Cargando Street View…</p></main>}>
+        <StreetViewGame onBackToMenu={returnToMenu} />
       </Suspense>
     );
   }
