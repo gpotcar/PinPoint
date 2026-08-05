@@ -18,7 +18,7 @@ export function EndScreen({ results, onRestart }: EndScreenProps) {
             <article key={result.location.id}>
               <span className="result-list__number">{index + 1}</span>
               <div><strong>{result.location.name}</strong><small>{result.location.region}</small></div>
-              <span>{Math.round(result.distanceKm).toLocaleString('es-ES')} km</span>
+              <span className={result.isCorrect ? 'result-correct' : 'result-wrong'}>{result.isCorrect ? 'Acertaste' : result.selectedLocation.name}</span>
               <b>{result.points.toLocaleString('es-ES')} pt</b>
             </article>
           ))}

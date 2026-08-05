@@ -1,6 +1,6 @@
 # PinPoint España
 
-Juego web de geolocalización inspirado en GeoGuessr y creado como proyecto de portfolio. En cada partida aparecen cinco imágenes de lugares de España: el jugador marca su estimación en el mapa y obtiene hasta 5.000 puntos según la distancia a la ubicación real.
+Juego web de geografía inspirado en GeoGuessr y creado como proyecto de portfolio. Incluye retos de ciudades españolas, banderas y reconocimiento de países por su contexto geográfico o su silueta.
 
 ## Tecnologías
 
@@ -8,8 +8,16 @@ Juego web de geolocalización inspirado en GeoGuessr y creado como proyecto de p
 - Vite
 - Leaflet y React Leaflet
 - OpenStreetMap
+- GeoJSON de Natural Earth y mapas SVG sin etiquetas
 - Vitest y ESLint
 - CSS responsive sin framework
+
+## Modos de juego
+
+- **Ubicaciones de España:** cinco rondas con monumentos reconocibles; el jugador elige una de las ciudades disponibles directamente en el mapa.
+- **Banderas del mundo:** diez preguntas con dificultad fácil, media o difícil. Los distractores se generan según reconocimiento, región y similitud visual; cada nivel aplica su propio multiplicador y conserva un récord independiente en el navegador.
+- **Adivina el país — mapa:** identifica el país resaltado dentro de un mapa regional sin nombres, ciudades ni capitales.
+- **Adivina el país — silueta:** reconoce únicamente la forma del país. El primer fallo muestra la capital como pista y permite un segundo intento con puntuación reducida.
 
 ## Instalación
 
@@ -43,19 +51,21 @@ npm run preview
 ```text
 src/
   components/       Componentes de pantalla, mapa y resultados
-  data/locations.ts Catálogo local de 20 ubicaciones españolas
+  data/             Catálogos locales y geometrías GeoJSON
   types/             Tipos compartidos
-  utils/             Distancia, puntuación y selección aleatoria
+  utils/             Selección, puntuación, geometría y generación de opciones
   App.tsx            Estado y flujo de la partida
   styles.css         Sistema visual y adaptación responsive
 ```
 
 La aplicación funciona completamente en el navegador. Las imágenes remotas son ejemplos públicos y están aisladas en `locations.ts`, por lo que se pueden sustituir por fotografías propias o por URLs de una API panorámica.
 
+Las fronteras de países proceden del dataset público [Natural Earth](https://www.naturalearthdata.com/) a escala 1:110m, convertido a GeoJSON bajo licencia CC0. El archivo local conserva únicamente los países utilizados por PinPoint y no contiene etiquetas de ciudades.
+
 ## Futuras mejoras
 
 - Integración con una API de panoramas o un catálogo fotográfico propio.
-- Dificultades, categorías por comunidades y partidas diarias.
-- Persistencia de mejores puntuaciones y clasificación.
+- Categorías por comunidades, continentes y partidas diarias.
+- Clasificación compartida entre jugadores.
 - Accesibilidad ampliada del mapa mediante búsqueda por teclado.
 - Modo multijugador y enlaces para compartir resultados.
