@@ -1,25 +1,8 @@
 import type { Feature, FeatureCollection, MultiPolygon, Polygon, Position } from 'geojson';
 
-export interface Location {
-  id: string;
-  name: string;
-  region: string;
-  latitude: number;
-  longitude: number;
-  imageUrl: string;
-  imageCreditUrl: string;
-}
-
 export interface Coordinates {
   latitude: number;
   longitude: number;
-}
-
-export interface RoundScore {
-  location: Location;
-  selectedLocation: Location;
-  isCorrect: boolean;
-  points: number;
 }
 
 export type FlagDifficulty = 'easy' | 'medium' | 'hard';

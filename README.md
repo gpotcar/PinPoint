@@ -1,6 +1,6 @@
 # PinPoint
 
-PinPoint es un juego web de geografía inspirado en GeoGuessr y desarrollado como proyecto de portfolio. Reúne retos de ciudades españolas, banderas, mapas, siluetas y panoramas interactivos.
+PinPoint es un juego web de geografía inspirado en GeoGuessr y desarrollado como proyecto de portfolio. Reúne práctica cartográfica, retos de banderas, mapas, siluetas y panoramas interactivos.
 
 ## Tecnologías
 
@@ -8,16 +8,16 @@ PinPoint es un juego web de geografía inspirado en GeoGuessr y desarrollado com
 - Vite
 - Leaflet, React Leaflet y OpenStreetMap
 - Google Maps JavaScript API y Google Street View
-- D3 Geo y GeoJSON de Natural Earth
+- D3 Geo, TopoJSON, Natural Earth y U.S. Atlas
 - Vitest y ESLint
 - CSS responsive sin framework
 
 ## Modos de juego
 
-- **Ubicaciones de España:** cinco fotografías de monumentos reconocibles; el jugador selecciona la ciudad correcta directamente en el mapa.
+- **Repaso de mapas:** localiza directamente sobre el mapa 194 países, regiones continentales o los 50 estados de Estados Unidos. Cada territorio aparece una vez; el resultado mide tiempo, errores y precisión y guarda récords independientes.
 - **Banderas del mundo:** diez preguntas con dificultad fácil, media o difícil, distractores basados en similitud y récords independientes. El catálogo adicional incorpora 15 países en nivel medio y 55 banderas poco conocidas en nivel difícil.
 - **Adivina el país:** identifica un país por su contexto regional o únicamente por su silueta.
-- **Street View:** cinco panoramas de lugares conocidos de España y Europa. El jugador puede rotar y ampliar la vista, pero no desplazarse, y marca una única respuesta libre en el mapa.
+- **Street View:** cinco panoramas de lugares conocidos de varias regiones del mundo. El jugador puede explorar la cobertura disponible y marca una única respuesta libre en el mapa.
 
 ## Requisitos e instalación
 
@@ -55,7 +55,7 @@ Con el servidor de desarrollo abierto y la clave configurada, visita:
 http://localhost:5173/debug/street-view-locations
 ```
 
-La herramienta comprueba las 25 coordenadas curadas mediante `StreetViewService`, muestra el identificador y la coordenada real del panorama, calcula cuánto se desplazó la búsqueda y permite revisar visualmente cada vista. La ruta solo existe en desarrollo.
+La herramienta comprueba el catálogo curado mediante `StreetViewService`, muestra el identificador y la coordenada real del panorama, calcula cuánto se desplazó la búsqueda y permite revisar visualmente cada vista. La ruta solo existe en desarrollo.
 
 Antes de mostrar una ronda, el juego vuelve a validar su candidato con un radio de 100 metros. Si Google devuelve `ZERO_RESULTS` o datos incompletos, esa ubicación se descarta y se prueba la siguiente. La puntuación siempre usa la coordenada real devuelta al iniciar la ronda y no cambia al girar el panorama.
 
@@ -83,7 +83,7 @@ corepack pnpm preview
 ```text
 src/
   components/       Pantallas, juegos, mapas y resultados reutilizables
-  data/             Catálogos locales y geometrías GeoJSON
+  data/             Catálogos locales y geometrías GeoJSON/TopoJSON
   hooks/            Carga de Google Maps y ciclo de vida del panorama
   services/         Consulta y validación de Google Street View
   types/            Tipos compartidos de dominio
@@ -92,7 +92,9 @@ src/
   styles.css         Sistema visual y diseño responsive
 ```
 
-Las fronteras de países proceden del dataset público [Natural Earth](https://www.naturalearthdata.com/) a escala 1:50m, publicado como dominio público. Los mapas de respuesta usan teselas de OpenStreetMap con su atribución correspondiente.
+Las fronteras de países proceden del dataset público [Natural Earth](https://www.naturalearthdata.com/) a escala 1:50m, publicado como dominio público. El catálogo de práctica usa el conjunto habitual de Estados soberanos, pero excluye Tuvalu porque el GeoJSON local no contiene una geometría seleccionable. Las fronteras estatales proceden de [U.S. Atlas](https://github.com/topojson/us-atlas), basado en datos del U.S. Census Bureau y proyectado con Albers para conservar Alaska y Hawái. El criterio completo está documentado en `src/data/practiceGeography.source.md`.
+
+Los récords de Repaso de mapas se guardan únicamente en el navegador bajo la clave versionada `pinpoint.practice.records.v1`. Cada región conserva su propia marca y se compara primero por menor número de errores y después por menor tiempo.
 
 ## Fórmula de puntuación de Street View
 
@@ -109,5 +111,5 @@ El descenso exponencial premia con casi 5.000 puntos las respuestas cercanas y r
 - Guardar un catálogo validado de identificadores de panorama por entorno.
 - Partidas diarias y categorías por país o continente.
 - Clasificación compartida entre jugadores.
-- Accesibilidad ampliada del mapa mediante búsqueda por teclado.
+- Modos de práctica para provincias y comunidades autónomas.
 - Modo multijugador y enlaces para compartir resultados.
