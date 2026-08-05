@@ -18,4 +18,9 @@ describe('selectRandomLocations', () => {
   it('fails clearly when too many are requested', () => {
     expect(() => selectRandomLocations(locations, locations.length + 1)).toThrow();
   });
+
+  it('uses a curated Wikimedia image for every location', () => {
+    expect(locations.every((location) => location.imageUrl.includes('wikimedia.org'))).toBe(true);
+    expect(locations.every((location) => location.imageCreditUrl.includes('wikimedia.org'))).toBe(true);
+  });
 });

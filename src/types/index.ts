@@ -5,6 +5,7 @@ export interface Location {
   latitude: number;
   longitude: number;
   imageUrl: string;
+  imageCreditUrl: string;
 }
 
 export interface Coordinates {
