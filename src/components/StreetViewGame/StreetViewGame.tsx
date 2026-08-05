@@ -11,7 +11,7 @@ import type { StreetViewRound, StreetViewRoundResult as StreetViewResult } from 
 import {
   canConfirmStreetViewGuess,
   createStreetViewRoundResult,
-  selectStreetViewLocations,
+  selectBalancedStreetViewLocations,
 } from '../../utils/streetViewGame';
 import { GuessMap } from '../GuessMap/GuessMap';
 import { StreetViewRoundResult } from '../StreetViewRoundResult/StreetViewRoundResult';
@@ -27,7 +27,10 @@ type GameStatus = 'waiting' | 'loading' | 'playing' | 'finished' | 'error';
 
 export function StreetViewGame({ onBackToMenu }: StreetViewGameProps) {
   const { library: mapsLibrary, status: mapsStatus, error: mapsError } = useGoogleMaps();
-  const sessionOrderRef = useRef(selectStreetViewLocations(streetViewLocations));
+  const sessionOrderRef = useRef(selectBalancedStreetViewLocations(
+    streetViewLocations,
+    streetViewLocations.length,
+  ));
   const usedLocationIdsRef = useRef(new Set<string>());
   const rejectedLocationIdsRef = useRef(new Set<string>());
   const loadingRef = useRef(false);
@@ -69,6 +72,9 @@ export function StreetViewGame({ onBackToMenu }: StreetViewGameProps) {
         (location) => resolveStreetViewLocation(location, mapsLibrary),
       );
       resolution.rejectedLocationIds.forEach((id) => rejectedLocationIdsRef.current.add(id));
+      if (import.meta.env.DEV && resolution.rejectedLocationIds.length > 0) {
+        console.warn('[Street View] Ubicaciones descartadas:', resolution.rejectedLocationIds);
+      }
       usedLocationIdsRef.current.add(resolution.round.location.id);
       if (!activeRef.current) return;
       setRoundIndex(nextRoundIndex);
@@ -122,7 +128,10 @@ export function StreetViewGame({ onBackToMenu }: StreetViewGameProps) {
   }
 
   function restartGame() {
-    sessionOrderRef.current = selectStreetViewLocations(streetViewLocations);
+    sessionOrderRef.current = selectBalancedStreetViewLocations(
+      streetViewLocations,
+      streetViewLocations.length,
+    );
     usedLocationIdsRef.current.clear();
     rejectedLocationIdsRef.current.clear();
     setResults([]);
@@ -210,7 +219,12 @@ export function StreetViewGame({ onBackToMenu }: StreetViewGameProps) {
       </header>
       <section className="street-stage">
         {round && mapsLibrary ? (
-          <StreetViewViewer mapsLibrary={mapsLibrary} round={round} onError={handlePanoramaError} />
+          <StreetViewViewer
+            mapsLibrary={mapsLibrary}
+            round={round}
+            navigationEnabled={!confirmed}
+            onError={handlePanoramaError}
+          />
         ) : (
           <div className="street-loading"><span /><strong>Preparando panorama</strong><p>{message || 'Conectando con Google Street View…'}</p></div>
         )}

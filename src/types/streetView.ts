@@ -5,8 +5,12 @@ export interface StreetViewLocation {
   internalName: string;
   city: string;
   country: string;
+  continent: string;
   searchLatitude: number;
   searchLongitude: number;
+  searchRadiusMeters: number;
+  maxPanoramaDistanceMeters: number;
+  enabled: boolean;
   panoramaId?: string;
   startLatitude?: number;
   startLongitude?: number;
@@ -23,6 +27,15 @@ export interface StreetViewRound {
   readonly heading: number;
   readonly pitch: number;
   readonly zoom: number;
+  readonly navigationLinkCount: number;
+}
+
+export interface StreetViewNavigationState {
+  currentPanoramaId: string;
+  currentLatitude: number | null;
+  currentLongitude: number | null;
+  movementCount: number;
+  hasMoved: boolean;
 }
 
 export interface StreetViewRoundResult {
@@ -32,7 +45,7 @@ export interface StreetViewRoundResult {
   points: number;
 }
 
-export type StreetViewValidationStatus = 'pending' | 'checking' | 'found' | 'missing' | 'error';
+export type StreetViewValidationStatus = 'pending' | 'checking' | 'found' | 'missing' | 'rejected' | 'error';
 
 export interface StreetViewValidationResult {
   location: StreetViewLocation;
@@ -41,6 +54,7 @@ export interface StreetViewValidationResult {
   actualLatitude?: number;
   actualLongitude?: number;
   searchDistanceKm?: number;
+  navigationLinkCount?: number;
   round?: StreetViewRound;
   message?: string;
 }

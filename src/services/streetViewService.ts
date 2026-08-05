@@ -20,6 +20,7 @@ export function createFixedStreetViewRound(
   panoramaId: string,
   correctLatitude: number,
   correctLongitude: number,
+  navigationLinkCount = 1,
 ): StreetViewRound {
   return Object.freeze({
     location,
@@ -29,6 +30,7 @@ export function createFixedStreetViewRound(
     heading: location.heading,
     pitch: location.pitch,
     zoom: location.zoom,
+    navigationLinkCount,
   });
 }
 
@@ -47,12 +49,48 @@ export function createStreetViewLocationRequest(
 ): google.maps.StreetViewLocationRequest {
   return {
     location: { lat: location.searchLatitude, lng: location.searchLongitude },
-    radius: 100,
+    radius: location.searchRadiusMeters,
     preference: mapsLibrary.StreetViewPreference.NEAREST,
     // Las PhotoSpheres de terceros son más propensas a desaparecer o no cargar
     // sus teselas. Esta primera versión usa solo colecciones oficiales.
-    sources: [mapsLibrary.StreetViewSource.GOOGLE],
+    sources: [
+      mapsLibrary.StreetViewSource.GOOGLE,
+      mapsLibrary.StreetViewSource.OUTDOOR,
+    ],
   };
+}
+
+export function createValidatedStreetViewRound(
+  location: StreetViewLocation,
+  panoramaId: string,
+  correctLatitude: number,
+  correctLongitude: number,
+  navigationLinkCount: number,
+): StreetViewRound {
+  if (!location.enabled) {
+    throw new StreetViewLookupError('La ubicacion esta deshabilitada.', 'INVALID_DATA');
+  }
+  const distanceKm = calculateDistance(
+    { latitude: location.searchLatitude, longitude: location.searchLongitude },
+    { latitude: correctLatitude, longitude: correctLongitude },
+  );
+  const distanceMeters = distanceKm * 1_000;
+  if (distanceMeters > location.maxPanoramaDistanceMeters) {
+    throw new StreetViewLookupError(
+      `El panorama encontrado esta a ${Math.round(distanceMeters)} m del punto de busqueda.`,
+      'INVALID_DATA',
+    );
+  }
+  if (navigationLinkCount < 1) {
+    throw new StreetViewLookupError('El panorama no tiene conexiones navegables.', 'INVALID_DATA');
+  }
+  return createFixedStreetViewRound(
+    location,
+    panoramaId,
+    correctLatitude,
+    correctLongitude,
+    navigationLinkCount,
+  );
 }
 
 export async function resolveStreetViewLocation(
@@ -67,7 +105,14 @@ export async function resolveStreetViewLocation(
     if (!panoramaId || !latLng) {
       throw new StreetViewLookupError('Google devolvió un panorama sin coordenadas.', 'INVALID_DATA');
     }
-    return createFixedStreetViewRound(location, panoramaId, latLng.lat(), latLng.lng());
+    const navigationLinkCount = response.data.links?.filter((link) => Boolean(link.pano)).length ?? 0;
+    return createValidatedStreetViewRound(
+      location,
+      panoramaId,
+      latLng.lat(),
+      latLng.lng(),
+      navigationLinkCount,
+    );
   } catch (error) {
     throw normalizeLookupError(error);
   }
@@ -82,10 +127,18 @@ export async function findAvailableStreetViewRound(
   candidates: readonly StreetViewLocation[],
   excludedLocationIds: ReadonlySet<string>,
   resolver: (location: StreetViewLocation) => Promise<StreetViewRound | null>,
+  maxAttempts = Math.min(candidates.length, 25),
 ): Promise<AvailableStreetViewRound> {
   const rejectedLocationIds: string[] = [];
+  let attempts = 0;
   for (const location of candidates) {
     if (excludedLocationIds.has(location.id)) continue;
+    if (!location.enabled) {
+      rejectedLocationIds.push(location.id);
+      continue;
+    }
+    if (attempts >= maxAttempts) break;
+    attempts += 1;
     try {
       const round = await resolver(location);
       if (round) return { round, rejectedLocationIds };
@@ -123,13 +176,18 @@ export async function validateStreetViewCatalog(
           { latitude: location.searchLatitude, longitude: location.searchLongitude },
           { latitude: round.correctLatitude, longitude: round.correctLongitude },
         ),
+        navigationLinkCount: round.navigationLinkCount,
         round,
       };
     } catch (error) {
       const lookupError = normalizeLookupError(error);
       result = {
         location,
-        status: lookupError.code === 'ZERO_RESULTS' ? 'missing' : 'error',
+        status: lookupError.code === 'ZERO_RESULTS'
+          ? 'missing'
+          : lookupError.code === 'INVALID_DATA'
+            ? 'rejected'
+            : 'error',
         message: lookupError.message,
       };
     }
