@@ -30,7 +30,16 @@ export interface ProjectedFeatureEntry {
 
 // Estos países contienen territorios muy alejados que harían diminuta su masa continental.
 // No se aplica a archipiélagos: Japón, Indonesia, Filipinas, Grecia, etc. conservan todas sus islas.
-const countriesWithRemoteTerritories = new Set(['FR', 'FRA', 'US', 'USA']);
+const countriesWithRemoteTerritories = new Set([
+  'ES', 'ESP',
+  'FR', 'FRA',
+  'NL', 'NLD',
+  'PT', 'PRT',
+  'US', 'USA',
+]);
+const REGIONAL_FEATURE_LIMIT = 18;
+const REGIONAL_FRAMING_LIMIT = 9;
+const MINIMUM_FOCUS_SPAN = 160;
 
 function isIsoAlpha3(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Z]{3}$/.test(value);
@@ -160,7 +169,10 @@ export function getCountryGeometryDistance(first: Country, second: Country): num
   const firstFeature = getFeatureByIso3(first.geometryId);
   const secondFeature = getFeatureByIso3(second.geometryId);
   if (!firstFeature || !secondFeature) return Number.POSITIVE_INFINITY;
-  return distanceBetweenFeatures(firstFeature, secondFeature);
+  return distanceBetweenFeatures(
+    getMainLandmass(firstFeature, first.code),
+    getMainLandmass(secondFeature, second.code),
+  );
 }
 
 export function getRegionalMapFeatures(
@@ -170,6 +182,7 @@ export function getRegionalMapFeatures(
 ): GeoFeature[] {
   const correctFeature = getFeatureByIso3(country.geometryId, geoData);
   if (!correctFeature) return [];
+  const correctDistanceFeature = getMainLandmass(correctFeature, country.code);
 
   const selected: GeoFeature[] = [correctFeature];
   const selectedIds = new Set([country.geometryId]);
@@ -187,7 +200,7 @@ export function getRegionalMapFeatures(
   const neighbors = country.neighbors
     .map((code) => allCountries.find((candidate) => candidate.code === code))
     .filter((candidate): candidate is Country => Boolean(candidate));
-  addCountries(neighbors, 12);
+  addCountries(neighbors, REGIONAL_FEATURE_LIMIT);
 
   // El contexto usa todo Natural Earth, aunque un país no forme parte del catálogo de respuestas.
   const nearestFeatures = geoData.features
@@ -196,11 +209,17 @@ export function getRegionalMapFeatures(
       return id && !selectedIds.has(id);
     })
     .sort((first, second) => (
-      distanceBetweenFeatures(correctFeature, first) - distanceBetweenFeatures(correctFeature, second)
+      distanceBetweenFeatures(
+        correctDistanceFeature,
+        getMainLandmass(first, getFeatureGeometryId(first)),
+      ) - distanceBetweenFeatures(
+        correctDistanceFeature,
+        getMainLandmass(second, getFeatureGeometryId(second)),
+      )
     ));
 
   for (const feature of nearestFeatures) {
-    if (selected.length >= 12) break;
+    if (selected.length >= REGIONAL_FEATURE_LIMIT) break;
     const id = getFeatureGeometryId(feature);
     if (!id || selectedIds.has(id)) continue;
     selected.push(feature);
@@ -230,15 +249,11 @@ export function createProjectedCountryMap(
   if (prepared.length === 0) return { paths: [], width, height };
 
   const focusedEntry = prepared.find((entry) => entry.geometryId === options.focusGeometryId);
-  const framingGeometry: GeoFeature | GeoFeatureCollection = focusedEntry?.feature ?? {
-    type: 'FeatureCollection',
-    features: prepared.map((entry) => entry.feature),
-  };
-
-  // En el mapa regional dejamos margen alrededor del objetivo para que sus vecinos sigan visibles.
-  const horizontalPadding = focusedEntry ? Math.max(padding, width * 0.16) : padding;
-  const verticalPadding = focusedEntry ? Math.max(padding, height * 0.16) : padding;
-  const projection = geoIdentity()
+  const fitProjection = (
+    framingGeometry: GeoFeature | GeoFeatureCollection,
+    horizontalPadding: number,
+    verticalPadding: number,
+  ) => geoIdentity()
     .reflectY(true)
     .fitExtent(
       [
@@ -247,6 +262,46 @@ export function createProjectedCountryMap(
       ],
       framingGeometry,
     );
+
+  let projection;
+  if (focusedEntry) {
+    const nearbyEntries = prepared
+      .filter((entry) => entry.geometryId !== focusedEntry.geometryId)
+      .sort((first, second) => (
+        distanceBetweenFeatures(focusedEntry.feature, first.feature)
+        - distanceBetweenFeatures(focusedEntry.feature, second.feature)
+      ));
+    const maximumFrameSize = Math.min(REGIONAL_FRAMING_LIMIT, nearbyEntries.length + 1);
+
+    // Probamos desde el contexto más amplio hacia el más próximo. Conservamos
+    // la primera vista que mantiene el país objetivo suficientemente legible.
+    for (let frameSize = maximumFrameSize; frameSize >= 2; frameSize -= 1) {
+      const framingGeometry: GeoFeatureCollection = {
+        type: 'FeatureCollection',
+        features: [focusedEntry.feature, ...nearbyEntries.slice(0, frameSize - 1).map((entry) => entry.feature)],
+      };
+      const candidateProjection = fitProjection(framingGeometry, padding, padding);
+      const [[minimumX, minimumY], [maximumX, maximumY]] = geoPath(candidateProjection).bounds(focusedEntry.feature);
+      const focusSpan = Math.max(maximumX - minimumX, maximumY - minimumY);
+      if (focusSpan >= MINIMUM_FOCUS_SPAN) {
+        projection = candidateProjection;
+        break;
+      }
+    }
+
+    // Para microestados o islas muy pequeñas, ampliamos alrededor del objetivo
+    // sin obligarlo a encajar junto a un vecino de tamaño desproporcionado.
+    projection ??= fitProjection(
+      focusedEntry.feature,
+      Math.max(padding, width * 0.25),
+      Math.max(padding, height * 0.25),
+    );
+  } else {
+    projection = fitProjection({
+      type: 'FeatureCollection',
+      features: prepared.map((entry) => entry.feature),
+    }, padding, padding);
+  }
   const pathGenerator = geoPath(projection);
 
   const paths = prepared.flatMap(({ geometryId, feature }) => {

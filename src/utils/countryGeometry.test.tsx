@@ -78,9 +78,18 @@ describe('mapa regional', () => {
     const features = getRegionalMapFeatures(portugal, countries, worldCountryGeoData);
     const markup = renderToStaticMarkup(<CountryShape country={portugal} mode="map" />);
 
-    expect(features.length).toBeGreaterThan(1);
+    expect(features.length).toBe(18);
     expect(markup).toContain('data-geometry-id="PRT"');
     expect(markup).toContain('data-geometry-id="ESP"');
+  });
+
+  it('encuadra varios países cercanos sin ocultar el objetivo', () => {
+    const portugal = findCountry('PT');
+    const markup = renderToStaticMarkup(<CountryShape country={portugal} mode="map" />);
+
+    expect((markup.match(/country-shape__context/g) ?? []).length).toBeGreaterThanOrEqual(15);
+    expect(markup).toContain('data-geometry-id="FRA"');
+    expect(markup).toContain('data-geometry-id="MAR"');
   });
 
   it('incluye países de contexto aunque no sean respuestas del juego', () => {
