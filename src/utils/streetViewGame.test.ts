@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { streetViewLocations } from '../data/streetViewLocations';
 import {
+  createStreetViewLocationRequest,
   createFixedStreetViewRound,
   findAvailableStreetViewRound,
   StreetViewLookupError,
@@ -26,6 +27,18 @@ describe('Street View round selection', () => {
     expect(selection).toHaveLength(streetViewLocations.length);
     expect(new Set(selection.map(({ id }) => id)).size).toBe(selection.length);
     expect(streetViewLocations.map(({ id }) => id)).toEqual(originalIds);
+  });
+
+  it('requests only official Google panoramas', () => {
+    const mapsLibrary = {
+      StreetViewPreference: { NEAREST: 'nearest' },
+      StreetViewSource: { GOOGLE: 'google' },
+    } as unknown as google.maps.StreetViewLibrary;
+    const request = createStreetViewLocationRequest(firstLocation, mapsLibrary);
+
+    expect(request.radius).toBe(100);
+    expect(request.preference).toBe('nearest');
+    expect(request.sources).toEqual(['google']);
   });
 
   it('discards unavailable panoramas and resolves the next location', async () => {

@@ -15,7 +15,7 @@ PinPoint es un juego web de geografía inspirado en GeoGuessr y desarrollado com
 ## Modos de juego
 
 - **Ubicaciones de España:** cinco fotografías de monumentos reconocibles; el jugador selecciona la ciudad correcta directamente en el mapa.
-- **Banderas del mundo:** diez preguntas con dificultad fácil, media o difícil, distractores basados en similitud y récords independientes.
+- **Banderas del mundo:** diez preguntas con dificultad fácil, media o difícil, distractores basados en similitud y récords independientes. El catálogo adicional incorpora 15 países en nivel medio y 55 banderas poco conocidas en nivel difícil.
 - **Adivina el país:** identifica un país por su contexto regional o únicamente por su silueta.
 - **Street View:** cinco panoramas de lugares conocidos de España y Europa. El jugador puede rotar y ampliar la vista, pero no desplazarse, y marca una única respuesta libre en el mapa.
 

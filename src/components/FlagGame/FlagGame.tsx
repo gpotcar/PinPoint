@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { countries } from '../../data/countries';
+import { flagCountries } from '../../data/flagCountries';
 import type { Country, FlagDifficulty, FlagRoundResult } from '../../types';
 import {
   calculateFlagScore,
@@ -28,8 +28,8 @@ const difficultyDetails: Record<FlagDifficulty, {
   },
   hard: {
     label: 'Difícil',
-    description: 'Banderas de todo el mundo',
-    optionHint: 'Tres opciones muy plausibles',
+    description: 'Países raros y banderas muy similares',
+    optionHint: 'Incluye islas, microestados y países menos conocidos',
   },
 };
 
@@ -80,7 +80,7 @@ export function FlagGame({ onBackToMenu }: FlagGameProps) {
 
   function startQuiz(selectedDifficulty: FlagDifficulty) {
     setDifficulty(selectedDifficulty);
-    setQuestions(createFlagQuestions(countries, TOTAL_FLAG_ROUNDS, selectedDifficulty));
+    setQuestions(createFlagQuestions(flagCountries, TOTAL_FLAG_ROUNDS, selectedDifficulty));
     setRoundIndex(0);
     setSelectedCountry(null);
     setResults([]);

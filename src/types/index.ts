@@ -36,6 +36,7 @@ export interface Country {
   recognitionLevel: FlagDifficulty;
   flagFeatures: string[];
   similarFlagCodes: string[];
+  isRareFlag?: boolean;
   similarShapeCodes: string[];
 }
 

@@ -175,18 +175,45 @@ export function createFlagQuestions(
 
   let selected: Country[];
   if (difficulty === 'hard') {
-    const hardCountries = shuffle(
-      eligible.filter((country) => country.recognitionLevel === 'hard'),
+    const rareHardCountries = shuffle(
+      eligible.filter((country) => country.recognitionLevel === 'hard' && country.isRareFlag),
+      random,
+    );
+    const standardHardCountries = shuffle(
+      eligible.filter((country) => country.recognitionLevel === 'hard' && !country.isRareFlag),
       random,
     );
     const otherCountries = shuffle(
       eligible.filter((country) => country.recognitionLevel !== 'hard'),
       random,
     );
-    const hardQuestionCount = Math.min(hardCountries.length, Math.ceil(count * 0.7));
+    const hardQuestionCount = Math.min(
+      rareHardCountries.length + standardHardCountries.length,
+      Math.ceil(count * 0.8),
+    );
+    const rareQuestionTarget = Math.min(rareHardCountries.length, Math.ceil(count * 0.7));
+    const prioritizedHardCountries = [
+      ...rareHardCountries.slice(0, rareQuestionTarget),
+      ...standardHardCountries,
+      ...rareHardCountries.slice(rareQuestionTarget),
+    ];
     selected = shuffle([
-      ...hardCountries.slice(0, hardQuestionCount),
+      ...prioritizedHardCountries.slice(0, hardQuestionCount),
       ...otherCountries.slice(0, count - hardQuestionCount),
+    ], random);
+  } else if (difficulty === 'medium') {
+    const mediumCountries = shuffle(
+      eligible.filter((country) => country.recognitionLevel === 'medium'),
+      random,
+    );
+    const easyCountries = shuffle(
+      eligible.filter((country) => country.recognitionLevel === 'easy'),
+      random,
+    );
+    const mediumQuestionCount = Math.min(mediumCountries.length, Math.ceil(count * 0.7));
+    selected = shuffle([
+      ...mediumCountries.slice(0, mediumQuestionCount),
+      ...easyCountries.slice(0, count - mediumQuestionCount),
     ], random);
   } else {
     selected = shuffle(eligible, random).slice(0, count);

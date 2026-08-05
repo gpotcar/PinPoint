@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { countries } from '../data/countries';
+import { flagCountries, mediumFlagCountries, rareFlagCountries } from '../data/flagCountries';
 import type { FlagDifficulty } from '../types';
 import {
   calculateFlagScore,
@@ -21,14 +22,14 @@ function seededRandom(seed: number): () => number {
 }
 
 function findCountry(code: string) {
-  const found = countries.find((country) => country.code === code);
+  const found = flagCountries.find((country) => country.code === code);
   if (!found) throw new Error(`No existe el país ${code} en los datos de prueba.`);
   return found;
 }
 
 describe('selección de dificultad', () => {
   it('utiliza únicamente países fáciles en el modo fácil', () => {
-    const questions = createFlagQuestions(countries, 10, 'easy', seededRandom(1));
+    const questions = createFlagQuestions(flagCountries, 10, 'easy', seededRandom(1));
 
     expect(questions).toHaveLength(10);
     questions.forEach((question) => {
@@ -38,17 +39,37 @@ describe('selección de dificultad', () => {
   });
 
   it('prioriza países difíciles como respuestas en el modo difícil', () => {
-    const questions = createFlagQuestions(countries, 10, 'hard', seededRandom(2));
+    const questions = createFlagQuestions(flagCountries, 10, 'hard', seededRandom(2));
     const hardQuestions = questions.filter((question) => question.country.recognitionLevel === 'hard');
 
-    expect(hardQuestions.length).toBeGreaterThanOrEqual(7);
+    expect(hardQuestions.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('reserva la mayoría de preguntas difíciles para banderas raras', () => {
+    const questions = createFlagQuestions(flagCountries, 10, 'hard', seededRandom(22));
+    expect(questions.filter((question) => question.country.isRareFlag)).toHaveLength(7);
+  });
+
+  it('mantiene las ampliaciones dentro de sus dificultades', () => {
+    expect(mediumFlagCountries).toHaveLength(15);
+    expect(mediumFlagCountries.every((country) => country.recognitionLevel === 'medium')).toBe(true);
+    expect(rareFlagCountries).toHaveLength(55);
+    expect(rareFlagCountries.every((country) => country.recognitionLevel === 'hard')).toBe(true);
+    expect(new Set(flagCountries.map((country) => country.code)).size).toBe(flagCountries.length);
+    expect(flagCountries.length).toBe(countries.length + mediumFlagCountries.length + rareFlagCountries.length);
+  });
+
+  it('prioriza países de nivel medio en su propia categoría', () => {
+    const questions = createFlagQuestions(flagCountries, 10, 'medium', seededRandom(23));
+    expect(questions.filter((question) => question.country.recognitionLevel === 'medium')).toHaveLength(7);
+    expect(questions.every((question) => question.country.recognitionLevel !== 'hard')).toBe(true);
   });
 });
 
 describe('generateFlagOptions', () => {
   it('no usa países de similarFlagCodes en fácil', () => {
     const correctCountry = findCountry('ES');
-    const options = generateFlagOptions(correctCountry, 'easy', countries, seededRandom(3));
+    const options = generateFlagOptions(correctCountry, 'easy', flagCountries, seededRandom(3));
     const distractorCodes = options
       .filter((option) => option.code !== correctCountry.code)
       .map((option) => option.code);
@@ -58,7 +79,7 @@ describe('generateFlagOptions', () => {
 
   it('incluye como máximo un distractor explícitamente similar en medio', () => {
     const correctCountry = findCountry('RO');
-    const options = generateFlagOptions(correctCountry, 'medium', countries, seededRandom(4));
+    const options = generateFlagOptions(correctCountry, 'medium', flagCountries, seededRandom(4));
     const distractors = options.filter((option) => option.code !== correctCountry.code);
     const explicitlySimilar = distractors.filter((option) =>
       calculateFlagSimilarity(correctCountry, option) >= 100,
@@ -70,7 +91,7 @@ describe('generateFlagOptions', () => {
 
   it('prioriza banderas similares en difícil', () => {
     const correctCountry = findCountry('RO');
-    const options = generateFlagOptions(correctCountry, 'hard', countries, seededRandom(5));
+    const options = generateFlagOptions(correctCountry, 'hard', flagCountries, seededRandom(5));
     const distractors = options.filter((option) => option.code !== correctCountry.code);
 
     expect(distractors.every((option) => correctCountry.similarFlagCodes.includes(option.code))).toBe(true);
@@ -81,7 +102,7 @@ describe('generateFlagOptions', () => {
     'siempre crea cuatro opciones únicas con una sola respuesta correcta en %s',
     (difficulty) => {
       const correctCountry = findCountry(difficulty === 'easy' ? 'JP' : 'RO');
-      const options = generateFlagOptions(correctCountry, difficulty, countries, seededRandom(6));
+      const options = generateFlagOptions(correctCountry, difficulty, flagCountries, seededRandom(6));
 
       expect(options).toHaveLength(4);
       expect(new Set(options.map((option) => option.code)).size).toBe(4);
@@ -93,7 +114,7 @@ describe('generateFlagOptions', () => {
     const correctCountry = findCountry('JP');
     const positions = new Set(
       Array.from({ length: 20 }, (_, index) =>
-        generateFlagOptions(correctCountry, 'easy', countries, seededRandom(index + 10))
+        generateFlagOptions(correctCountry, 'easy', flagCountries, seededRandom(index + 10))
           .findIndex((option) => option.code === correctCountry.code),
       ),
     );

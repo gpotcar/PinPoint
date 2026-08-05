@@ -41,17 +41,27 @@ function normalizeLookupError(error: unknown): StreetViewLookupError {
   return new StreetViewLookupError(message || 'Error desconocido de Street View.', 'UNKNOWN');
 }
 
+export function createStreetViewLocationRequest(
+  location: StreetViewLocation,
+  mapsLibrary: google.maps.StreetViewLibrary,
+): google.maps.StreetViewLocationRequest {
+  return {
+    location: { lat: location.searchLatitude, lng: location.searchLongitude },
+    radius: 100,
+    preference: mapsLibrary.StreetViewPreference.NEAREST,
+    // Las PhotoSpheres de terceros son más propensas a desaparecer o no cargar
+    // sus teselas. Esta primera versión usa solo colecciones oficiales.
+    sources: [mapsLibrary.StreetViewSource.GOOGLE],
+  };
+}
+
 export async function resolveStreetViewLocation(
   location: StreetViewLocation,
   mapsLibrary: google.maps.StreetViewLibrary,
 ): Promise<StreetViewRound> {
   try {
     const service = new mapsLibrary.StreetViewService();
-    const response = await service.getPanorama({
-      location: { lat: location.searchLatitude, lng: location.searchLongitude },
-      radius: 100,
-      preference: mapsLibrary.StreetViewPreference.NEAREST,
-    });
+    const response = await service.getPanorama(createStreetViewLocationRequest(location, mapsLibrary));
     const panoramaId = response.data.location?.pano;
     const latLng = response.data.location?.latLng;
     if (!panoramaId || !latLng) {
