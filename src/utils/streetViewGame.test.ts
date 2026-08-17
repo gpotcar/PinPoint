@@ -113,9 +113,9 @@ describe('Street View round selection', () => {
 });
 
 describe('Street View catalog quality', () => {
-  it('contains at least 75 candidate locations', () => {
-    expect(streetViewLocations.length).toBeGreaterThanOrEqual(75);
-    expect(streetViewLocations.filter(({ enabled }) => enabled).length).toBeGreaterThanOrEqual(75);
+  it('contains at least 130 candidate locations', () => {
+    expect(streetViewLocations.length).toBeGreaterThanOrEqual(130);
+    expect(streetViewLocations.filter(({ enabled }) => enabled).length).toBeGreaterThanOrEqual(130);
   });
 
   it('contains unique, stable and normalized identifiers', () => {
@@ -143,6 +143,18 @@ describe('Street View catalog quality', () => {
       expect(location.country.trim()).not.toBe('');
       expect(location.continent.trim()).not.toBe('');
     });
+  });
+
+  it('keeps broad regional coverage after expanding the catalog', () => {
+    const regionCounts = streetViewLocations.reduce<Record<string, number>>((counts, location) => {
+      counts[location.continent] = (counts[location.continent] ?? 0) + 1;
+      return counts;
+    }, {});
+
+    expect(regionCounts.Europa).toBeGreaterThanOrEqual(50);
+    expect(regionCounts.Asia).toBeGreaterThanOrEqual(19);
+    expect(regionCounts['África']).toBeGreaterThanOrEqual(11);
+    expect(regionCounts['Oceanía']).toBeGreaterThanOrEqual(11);
   });
 });
 
